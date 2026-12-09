@@ -69,7 +69,6 @@ async function seed() {
       if (existingMongoUser) {
         existingMongoUser.role = u.role;
         existingMongoUser.department = u.deptCategory;
-        existingMongoUser.mustChangePassword = true; // Force password change flow
         await existingMongoUser.save();
         console.log(`✅ Updated MongoDB User: ${u.email}`);
       } else {
@@ -79,7 +78,6 @@ async function seed() {
           email: u.email,
           role: u.role,
           department: u.deptCategory,
-          mustChangePassword: true,
         });
         console.log(`✅ Created MongoDB User: ${u.email}`);
       }

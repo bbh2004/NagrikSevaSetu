@@ -4,8 +4,8 @@
 const express = require('express');
 const router = express.Router();
 
-const { syncUser, getMyProfile, changePasswordDone, registerFcmToken } = require('../controllers/userController');
-const { verifyFirebaseToken } = require('../middleware/auth');
+const { syncUser, getMyProfile, changeDeptPassword, registerFcmToken } = require('../controllers/userController');
+const { verifyFirebaseToken, requireRole } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 
 // POST /api/users/sync
@@ -16,12 +16,23 @@ router.post('/sync', verifyFirebaseToken, validate(schemas.syncUser), syncUser);
 // Get current user's profile
 router.get('/me', verifyFirebaseToken, getMyProfile);
 
-// POST /api/users/me/change-password
-// Acknowledge staff password rotation
-router.post('/me/change-password', verifyFirebaseToken, changePasswordDone);
+// POST /api/users/admin/change-dept-password
+// Allow admin or main_officer to reset a department staff password
+router.post(
+  '/admin/change-dept-password',
+  verifyFirebaseToken,
+  requireRole('admin', 'main_officer'),
+  validate(schemas.changeDeptPassword),
+  changeDeptPassword
+);
 
 // POST /api/users/fcm-token
 // Register a device FCM token for push notifications
-router.post('/fcm-token', verifyFirebaseToken, registerFcmToken);
+router.post(
+  '/fcm-token',
+  verifyFirebaseToken,
+  validate(schemas.registerFcmToken),
+  registerFcmToken
+);
 
 module.exports = router;

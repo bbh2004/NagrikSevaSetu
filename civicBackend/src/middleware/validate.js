@@ -24,6 +24,8 @@
 
 const Joi = require('joi');
 
+const VALID_DEPARTMENTS = ['Sanitation', 'Water', 'Electrical', 'Road', 'Others'];
+
 /**
  * validate(schema)
  * Middleware factory for request body validation.
@@ -65,10 +67,10 @@ const validate = (schema) => {
 // At least one of (description, voiceNoteUrl) must be present.
 const createComplaintSchema = Joi.object({
   category: Joi.string()
-    .valid('Sanitation', 'Water', 'Electrical', 'Road', 'Others')
+    .valid(...VALID_DEPARTMENTS)
     .required()
     .messages({
-      'any.only': 'Category must be one of: Sanitation, Water, Electrical, Road, Others',
+      'any.only': `Category must be one of: ${VALID_DEPARTMENTS.join(', ')}`,
       'any.required': 'Category is required',
     }),
 
@@ -115,11 +117,37 @@ const syncUserSchema = Joi.object({
   phone: Joi.string().optional().allow(null, ''),
 });
 
+// POST /api/users/admin/change-dept-password
+const changeDeptPasswordSchema = Joi.object({
+  deptCategory: Joi.string()
+    .valid(...VALID_DEPARTMENTS)
+    .required()
+    .messages({
+      'any.only': `Department must be one of: ${VALID_DEPARTMENTS.join(', ')}`,
+      'any.required': 'Department category is required.',
+    }),
+  newPassword: Joi.string().min(6).max(128).required().messages({
+    'string.min': 'New password must be at least 6 characters.',
+    'string.max': 'New password cannot exceed 128 characters.',
+    'any.required': 'New password is required.',
+  }),
+});
+
+// POST /api/users/fcm-token
+const registerFcmTokenSchema = Joi.object({
+  token: Joi.string().trim().min(1).max(4096).required().messages({
+    'string.empty': 'FCM token is required.',
+    'any.required': 'FCM token is required.',
+  }),
+});
+
 module.exports = {
   validate,
   schemas: {
     createComplaint: createComplaintSchema,
     updateStatus: updateStatusSchema,
     syncUser: syncUserSchema,
+    changeDeptPassword: changeDeptPasswordSchema,
+    registerFcmToken: registerFcmTokenSchema,
   },
 };

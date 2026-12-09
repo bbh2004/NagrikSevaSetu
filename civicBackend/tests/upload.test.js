@@ -55,7 +55,6 @@ jest.mock('../src/models/User', () => ({
     firebaseUid: 'test-firebase-uid',
     role: 'citizen',
     department: null,
-    mustChangePassword: false,
     name: 'Test User',
     email: 'test@example.com',
   }),

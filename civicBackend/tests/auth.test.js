@@ -11,6 +11,8 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
+const mockUpdateUser = jest.fn().mockResolvedValue({});
+
 // ── Mock Firebase Admin SDK ───────────────────────────────────
 jest.mock('firebase-admin', () => ({
   initializeApp: jest.fn(),
@@ -27,13 +29,23 @@ jest.mock('firebase-admin', () => ({
           uid: 'admin-firebase-uid',
           email: 'admin@example.com',
         });
+      } else if (token === 'valid-token-main-officer') {
+        return Promise.resolve({
+          uid: 'officer-firebase-uid',
+          email: 'officer@example.com',
+        });
+      } else if (token === 'valid-token-staff') {
+        return Promise.resolve({
+          uid: 'staff-firebase-uid',
+          email: 'road@example.com',
+        });
       } else if (token === 'expired-token') {
         return Promise.reject({ code: 'auth/id-token-expired' });
       } else {
         return Promise.reject({ code: 'auth/invalid-id-token' });
       }
     }),
-    updateUser: jest.fn().mockResolvedValue({}),
+    updateUser: mockUpdateUser,
   }),
   apps: [],
 }));
@@ -58,6 +70,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await User.deleteMany({});
+  mockUpdateUser.mockClear();
 });
 
 describe('User Authentication & Routes (Integration)', () => {
@@ -114,7 +127,6 @@ describe('User Authentication & Routes (Integration)', () => {
     });
 
     it('updates existing user details if they exist', async () => {
-      // Seed user first
       await User.create({
         firebaseUid: 'test-firebase-uid',
         name: 'Old Name',
@@ -154,43 +166,142 @@ describe('User Authentication & Routes (Integration)', () => {
     });
   });
 
-  describe('Staff mustChangePassword enforcement', () => {
-    it('returns 403 on normal routes if mustChangePassword is true', async () => {
-      await User.create({
-        firebaseUid: 'admin-firebase-uid',
-        name: 'Admin',
-        email: 'admin@example.com',
-        role: 'admin',
-        mustChangePassword: true,
-      });
-
+  describe('POST /api/users/admin/change-dept-password', () => {
+    it('returns 401 when unauthenticated', async () => {
       const res = await request(app)
-        .get('/api/users/me')
-        .set('Authorization', 'Bearer valid-token-admin');
+        .post('/api/users/admin/change-dept-password')
+        .send({ deptCategory: 'Road', newPassword: 'securePassword123' });
 
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+      expect(res.status).toBe(401);
     });
 
-    it('allows accessing /api/users/me/change-password even if mustChangePassword is true', async () => {
+    it('returns 403 for citizen accounts', async () => {
+      await User.create({
+        firebaseUid: 'test-firebase-uid',
+        name: 'Citizen',
+        email: 'test@example.com',
+        role: 'citizen',
+      });
+
+      const res = await request(app)
+        .post('/api/users/admin/change-dept-password')
+        .set('Authorization', 'Bearer valid-token')
+        .send({ deptCategory: 'Road', newPassword: 'securePassword123' });
+
+      expect(res.status).toBe(403);
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it('returns 403 for department_staff accounts (self/peer reset blocked)', async () => {
+      await User.create({
+        firebaseUid: 'staff-firebase-uid',
+        name: 'Road Staff',
+        email: 'road@example.com',
+        role: 'department_staff',
+        department: 'Road',
+      });
+
+      const res = await request(app)
+        .post('/api/users/admin/change-dept-password')
+        .set('Authorization', 'Bearer valid-token-staff')
+        .send({ deptCategory: 'Road', newPassword: 'securePassword123' });
+
+      expect(res.status).toBe(403);
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 when deptCategory is invalid or password is too short', async () => {
       await User.create({
         firebaseUid: 'admin-firebase-uid',
         name: 'Admin',
         email: 'admin@example.com',
         role: 'admin',
-        mustChangePassword: true,
       });
 
       const res = await request(app)
-        .post('/api/users/me/change-password')
+        .post('/api/users/admin/change-dept-password')
         .set('Authorization', 'Bearer valid-token-admin')
-        .send({ newPassword: 'securePassword123' });
+        .send({ deptCategory: 'InvalidDept', newPassword: '123' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors.length).toBeGreaterThanOrEqual(2);
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when no staff account exists for the target department', async () => {
+      await User.create({
+        firebaseUid: 'admin-firebase-uid',
+        name: 'Admin',
+        email: 'admin@example.com',
+        role: 'admin',
+      });
+
+      const res = await request(app)
+        .post('/api/users/admin/change-dept-password')
+        .set('Authorization', 'Bearer valid-token-admin')
+        .send({ deptCategory: 'Water', newPassword: 'securePassword123' });
+
+      expect(res.status).toBe(404);
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it('allows admin to reset a department staff password via Firebase Admin SDK', async () => {
+      await User.create([
+        {
+          firebaseUid: 'admin-firebase-uid',
+          name: 'Admin',
+          email: 'admin@example.com',
+          role: 'admin',
+        },
+        {
+          firebaseUid: 'staff-firebase-uid',
+          name: 'Road Staff',
+          email: 'road@example.com',
+          role: 'department_staff',
+          department: 'Road',
+        },
+      ]);
+
+      const res = await request(app)
+        .post('/api/users/admin/change-dept-password')
+        .set('Authorization', 'Bearer valid-token-admin')
+        .send({ deptCategory: 'Road', newPassword: 'securePassword123' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+      expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+      expect(mockUpdateUser).toHaveBeenCalledWith('staff-firebase-uid', {
+        password: 'securePassword123',
+      });
+    });
 
-      const dbUser = await User.findOne({ firebaseUid: 'admin-firebase-uid' });
-      expect(dbUser.mustChangePassword).toBe(false);
+    it('allows main_officer to reset a department staff password', async () => {
+      await User.create([
+        {
+          firebaseUid: 'officer-firebase-uid',
+          name: 'Main Officer',
+          email: 'officer@example.com',
+          role: 'main_officer',
+        },
+        {
+          firebaseUid: 'staff-firebase-uid',
+          name: 'Road Staff',
+          email: 'road@example.com',
+          role: 'department_staff',
+          department: 'Road',
+        },
+      ]);
+
+      const res = await request(app)
+        .post('/api/users/admin/change-dept-password')
+        .set('Authorization', 'Bearer valid-token-main-officer')
+        .send({ deptCategory: 'Road', newPassword: 'officerSetPassword9' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(mockUpdateUser).toHaveBeenCalledWith('staff-firebase-uid', {
+        password: 'officerSetPassword9',
+      });
     });
   });
 
@@ -209,9 +320,25 @@ describe('User Authentication & Routes (Integration)', () => {
         .send({ token: 'my-fcm-device-token' });
 
       expect(res.status).toBe(200);
-      
+
       const dbUser = await User.findOne({ firebaseUid: 'test-firebase-uid' });
       expect(dbUser.fcmTokens).toContain('my-fcm-device-token');
+    });
+
+    it('returns 400 when FCM token is missing', async () => {
+      await User.create({
+        firebaseUid: 'test-firebase-uid',
+        name: 'Test',
+        email: 'test@example.com',
+        fcmTokens: [],
+      });
+
+      const res = await request(app)
+        .post('/api/users/fcm-token')
+        .set('Authorization', 'Bearer valid-token')
+        .send({});
+
+      expect(res.status).toBe(400);
     });
   });
 });
