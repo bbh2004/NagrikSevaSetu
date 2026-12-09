@@ -60,7 +60,7 @@ test.describe('Complaint Detail Flow', () => {
     await expect(page.locator('text=Water leak')).toBeVisible();
     await expect(page.locator('h3', { hasText: 'Water Issue' })).toBeVisible(); // Category
     await expect(page.locator('text=Citizen One')).toBeVisible();
-    await expect(page.getByText('Lat: 12.345000')).toBeVisible();
+    await expect(page.getByText('12.345000, 77.123000')).toBeVisible();
     await expect(page.locator('text=Pending').first()).toBeVisible();
     await expect(page.locator('img[alt="Evidence"]')).toBeVisible();
   });

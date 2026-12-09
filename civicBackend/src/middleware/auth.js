@@ -86,8 +86,6 @@ const verifyFirebaseToken = async (req, res, next) => {
     // 5. Attach MongoDB user to the request
     req.dbUser = dbUser; // Contains: _id, role, department, etc.
 
-
-
     next(); // 🟢 All good, pass to the next middleware/controller
   } catch (error) {
     // Firebase throws specific error codes we can inspect

@@ -77,11 +77,6 @@ const userSchema = new mongoose.Schema(
         type: String,
       },
     ],
-    // Force staff to change password on first login
-    mustChangePassword: {
-      type: Boolean,
-      default: false,
-    },
   },
   {
     // Automatically add 'createdAt' and 'updatedAt' timestamps

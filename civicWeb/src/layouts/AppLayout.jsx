@@ -187,7 +187,7 @@ export default function AppLayout() {
           </div>
           {/* Change Password */}
           <NavLink
-            to="/change-password?voluntary=true"
+            to="/change-password"
             className={({ isActive }) => cn(
               "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors text-sm font-medium group",
               isActive 

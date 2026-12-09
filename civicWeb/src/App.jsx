@@ -151,8 +151,12 @@ export default function App() {
           <Routes>
             {/* Public routes */}
             <Route path="/login"           element={<Departments />}   />
-            <Route path="/change-password" element={<ChangePassword />}/>
             <Route path="/unauthorized"    element={<UnauthorizedPage />} />
+
+            {/* Full-page protected password management route */}
+            <Route element={<ProtectedLayout allowedRoles={['admin', 'main_officer', 'department_staff']} />}>
+              <Route path="/change-password" element={<ChangePassword />}/>
+            </Route>
 
             {/* Protected routes (inside AppLayout) */}
             <Route element={<AppLayout />}>

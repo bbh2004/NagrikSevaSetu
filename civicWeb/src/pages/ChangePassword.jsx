@@ -1,14 +1,15 @@
 /**
- * ChangePassword.jsx — Forced password change for newly created accounts.
+ * ChangePassword.jsx — Password Management page for Admins and Main Officers.
  *
  * Design:
  *  - Full-page branded layout
  *  - Strength indicator
  *  - Password visibility toggle
+ *  - Blocks department_staff from self-service password changes
  *  - Proper error/success states
  */
 import { useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import { auth } from '../services/firebase'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
@@ -54,10 +55,6 @@ export default function ChangePassword() {
   const [loading,         setLoading]         = useState(false)
   const [fieldError,      setFieldError]      = useState('')
   const navigate = useNavigate()
-  const location = useLocation()
-  
-  // If they came with a '?voluntary=true' query string, they can cancel
-  const isVoluntary = new URLSearchParams(location.search).get('voluntary') === 'true'
 
   const strength = getPasswordStrength(password)
 
@@ -178,14 +175,12 @@ export default function ChangePassword() {
       {/* Main */}
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md animate-fade-in-up">
-          {isVoluntary && (
-            <button
-              onClick={() => navigate(-1)}
-              className="mb-4 inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
-            >
-              <ArrowLeft size={14} /> Back
-            </button>
-          )}
+          <button
+            onClick={() => navigate(-1)}
+            className="mb-4 inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
+          >
+            <ArrowLeft size={14} /> Back
+          </button>
 
           {/* Card */}
           <div className="bg-white rounded-2xl card-shadow-lg overflow-hidden">
